@@ -263,12 +263,15 @@ def stream_lines(argv: list[str], *, timeout_s: float) -> Iterator[str]:
 def _stream_once(argv: list[str], stdin_path: str | None, timeout_s: float) -> Iterator[str]:
     p = _Proc(argv, timeout_s, stdin_path)
     assert p.proc.stdout is not None
+    exhausted = False
     try:
         for raw in p.proc.stdout:
             yield raw.decode("utf-8", "replace").rstrip("\r\n")
+        exhausted = True
     finally:
-        if p.proc.poll() is None and not p.timed_out:
-            # The consumer stopped iterating before the process ended.
+        if not exhausted and p.proc.poll() is None and not p.timed_out:
+            # The consumer stopped reading early. (Never kill a process that merely
+            # closed its output but hasn't exited yet: its exit code still matters.)
             p.stop()
         p.proc.stdout.close()
         p.finish()

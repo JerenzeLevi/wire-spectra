@@ -10,6 +10,13 @@ All notable changes to this project are documented here. The format follows
 - Works with AppArmor-confined tshark (Ubuntu): when tshark is denied a capture file it falls back
   to reading it on stdin, and TLS key logs are passed as private temporary copies (mode 0600, deleted
   on exit). Evidence shows the exact command that ran. Found by the first CI run.
+- Streamed analyses (`detect_anomalies`, `find_credentials`, `conversations`) could report an empty
+  result instead of an error when tshark closed its output just before exiting with a failure.
+
+### Changed
+- README rewritten as a step-by-step guide (quick start, per-OS setup, all MCP clients, capture
+  folders, example questions, troubleshooting). The skill now states its purpose, scope and error
+  handling, and includes a worked example.
 
 ### Planned
 - **Ask AI** menu inside the Wireshark app (Lua plugin).
