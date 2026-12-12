@@ -8,7 +8,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 - Works with AppArmor-confined tshark (Ubuntu): when tshark is denied a capture file it falls back
-  to reading it on stdin, and the evidence shows the exact command that ran. Found by the first CI run.
+  to reading it on stdin, and TLS key logs are passed as private temporary copies (mode 0600, deleted
+  on exit). Evidence shows the exact command that ran. Found by the first CI run.
 
 ### Planned
 - **Ask AI** menu inside the Wireshark app (Lua plugin).

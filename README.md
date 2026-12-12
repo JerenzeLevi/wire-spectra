@@ -70,8 +70,8 @@ Tested with Wireshark 4.6 on Linux.
 
 > **Ubuntu note:** Ubuntu confines tshark with an AppArmor profile that blocks reading files in many
 > folders ("You don't have permission to read the file"). wire-spectra detects this and feeds
-> captures to tshark through stdin, so analysis still works. TLS key logs are read by tshark itself,
-> so if decryption fails on Ubuntu, move the key log to `/tmp`.
+> captures to tshark through stdin, and hands TLS key logs over as private temporary copies, so
+> analysis and decryption still work.
 
 ### Claude Code (plugin: MCP server + skill)
 

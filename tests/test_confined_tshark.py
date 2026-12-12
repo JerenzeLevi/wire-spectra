@@ -4,8 +4,10 @@ wire-spectra must then feed the capture on stdin. This fake tshark refuses any
 '-r <path>' the way the confined binary does, and runs the real one otherwise.
 """
 
+import os
 import shutil
 import stat
+import sys
 
 import pytest
 
@@ -19,18 +21,23 @@ DATA = ROOT / "tests" / "data"
 
 @pytest.fixture
 def confined_tshark(monkeypatch, tmp_path):
+    """A fake tshark that behaves like the AppArmor-confined one: it refuses to open
+    captures by path, and silently ignores key logs outside the temp folder."""
     real = shutil.which("tshark")
     fake = tmp_path / "tshark"
     fake.write_text(
-        "#!/bin/sh\n"
-        'prev=""\n'
-        'for a in "$@"; do\n'
-        '  if [ "$prev" = "-r" ] && [ "$a" != "-" ]; then\n'
-        '    echo "tshark: You don\'t have permission to read the file \\"$a\\"." >&2; exit 2\n'
-        "  fi\n"
-        '  prev="$a"\n'
-        "done\n"
-        f'exec {real} "$@"\n'
+        f"#!{sys.executable} -I\n"
+        "import os, sys, tempfile\n"
+        "args = sys.argv[1:]\n"
+        "tmp = os.path.realpath(tempfile.gettempdir())\n"
+        "if '-r' in args and args[args.index('-r') + 1] != '-':\n"
+        "    sys.stderr.write('tshark: You don\\'t have permission to read the file \"x\".\\n'); sys.exit(2)\n"
+        "out = []\n"
+        "for a in args:\n"
+        "    if a.startswith('tls.keylog_file:') and not os.path.realpath(a[16:]).startswith(tmp):\n"
+        "        a = 'tls.keylog_file:'\n"
+        "    out.append(a)\n"
+        f"os.execv({real!r}, [{real!r}] + out)\n"
     )
     fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
     monkeypatch.setenv("SPECTRA_TSHARK", str(fake))
@@ -65,3 +72,14 @@ def test_unreadable_file_still_reports_the_error(confined_tshark, tmp_path):
     assert runner._stdin_variant(["tshark", "-r", "-"]) is None
     with pytest.raises(ToolFailure, match="permission"):
         runner.run([str(tmp_path / "tshark"), "-r", str(tmp_path / "nope.pcap")], timeout_s=10, max_bytes=1000)
+
+
+def test_tls_keylog_is_copied_when_confined(confined_tshark):
+    # tls.keys lives in the repo, which the confined tshark may not read.
+    out = tools.extract_fields(str(DATA / "tls.pcap"), ["http.request.uri"], display_filter="http.request")
+    assert [r["http.request.uri"] for r in out["result"]] == ["/secret.json", "/cert.pem"]
+    cmd = out["evidence"]["commands"][0]
+    assert "tls.keylog_file:" in cmd and str(DATA / "tls.keys") not in cmd
+    copy = cmd.split("tls.keylog_file:")[1].split()[0]
+    assert oct(os.stat(copy).st_mode & 0o777) == "0o600"
+    assert oct(os.stat(os.path.dirname(copy)).st_mode & 0o777) == "0o700"

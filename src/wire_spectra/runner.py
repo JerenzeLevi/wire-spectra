@@ -9,12 +9,18 @@
   profile that blocks reading files in many folders. When tshark is denied a
   file that we can read ourselves, the file is fed to tshark on stdin
   (`tshark -r -`) instead, and that mode is kept for the rest of the session.
+  TLS key logs, which tshark opens itself and silently ignores when it can't,
+  are then handed over as private copies in a temp folder (mode 0700, deleted
+  when the server exits).
 """
 
 from __future__ import annotations
 
+import atexit
 import os
 import shlex
+import shutil
+import tempfile
 import subprocess
 import threading
 import time
@@ -56,6 +62,28 @@ def _format(argv: list[str], stdin_path: str | None) -> str:
     return f"{cmd} < {shlex.quote(stdin_path)}" if stdin_path else cmd
 
 
+_KEYLOG_OPT = "tls.keylog_file:"
+_copy_dir: str | None = None
+_copies: dict[tuple[str, float], str] = {}
+
+
+def _private_copy(path: str) -> str:
+    """Copy a file into a private temp folder that a confined tshark may read."""
+    global _copy_dir
+    mtime = os.stat(path).st_mtime
+    cached = _copies.get((path, mtime))
+    if cached and os.path.exists(cached):
+        return cached
+    if _copy_dir is None:
+        _copy_dir = tempfile.mkdtemp(prefix="wire-spectra-")  # created with mode 0700
+        atexit.register(shutil.rmtree, _copy_dir, True)
+    dst = os.path.join(_copy_dir, f"keylog-{len(_copies)}.txt")
+    shutil.copyfile(path, dst)
+    os.chmod(dst, 0o600)
+    _copies[(path, mtime)] = dst
+    return dst
+
+
 def _stdin_variant(argv: list[str]) -> tuple[list[str], str] | None:
     """The same command reading the capture from stdin, if it reads one with -r."""
     if "-r" not in argv:
@@ -63,7 +91,13 @@ def _stdin_variant(argv: list[str]) -> tuple[list[str], str] | None:
     i = argv.index("-r")
     if i + 1 >= len(argv) or argv[i + 1] == "-":
         return None
-    return argv[: i + 1] + ["-"] + argv[i + 2 :], argv[i + 1]
+    out = argv[: i + 1] + ["-"] + argv[i + 2 :]
+    for j, arg in enumerate(out):
+        if arg.startswith(_KEYLOG_OPT):
+            keylog = arg[len(_KEYLOG_OPT):]
+            if os.access(keylog, os.R_OK):
+                out[j] = _KEYLOG_OPT + _private_copy(keylog)
+    return out, argv[i + 1]
 
 
 def _plan(argv: list[str]) -> tuple[list[str], str | None]:
