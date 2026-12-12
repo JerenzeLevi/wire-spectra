@@ -9,6 +9,13 @@
   Network forensics with Wireshark, for AI agents.
 </p>
 
+<p align="center">
+  <a href="https://github.com/JerenzeLevi/wire-spectra/actions/workflows/tests.yml"><img src="https://github.com/JerenzeLevi/wire-spectra/actions/workflows/tests.yml/badge.svg" alt="tests"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue.svg" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/python-3.12%2B-blue.svg" alt="Python 3.12+">
+  <img src="https://img.shields.io/badge/MCP-server-8A2BE2.svg" alt="MCP server">
+</p>
+
 ---
 
 wire-spectra gives AI agents (Claude Code, Cursor, Codex, Claude Desktop, or any MCP client) the
@@ -111,7 +118,7 @@ For example, in Cursor (`.cursor/mcp.json`) or Claude Desktop (`claude_desktop_c
 git clone https://github.com/JerenzeLevi/wire-spectra
 cd wire-spectra
 uv sync
-uv run pytest                    # 31 tests
+uv run pytest                    # 35 tests
 claude --plugin-dir .            # try the plugin in Claude Code without installing it
 ```
 
