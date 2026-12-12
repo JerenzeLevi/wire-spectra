@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shlex
 import subprocess
 import time
 from collections.abc import Callable
@@ -33,6 +32,7 @@ from .analysis import findings as finds
 from .config import settings
 from .errors import InvalidInput, ToolFailure
 from .providers import capinfos, dumpcap, tshark
+from . import runner
 from .runner import RunResult
 
 File = Annotated[str, Field(description="Path to a .pcap/.pcapng file, absolute or relative to the first allowed root.")]
@@ -170,7 +170,8 @@ def _expert_summary(text: str) -> list[str]:
 
 
 def _cmd(argv: list[str]) -> str:
-    return shlex.join(argv)
+    # The command as it actually runs (it may read the capture from stdin; see runner.py).
+    return runner.describe(argv)
 
 
 # --- packets ------------------------------------------------------------------------

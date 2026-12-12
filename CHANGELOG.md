@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- Works with AppArmor-confined tshark (Ubuntu): when tshark is denied a capture file it falls back
+  to reading it on stdin, and the evidence shows the exact command that ran. Found by the first CI run.
+
 ### Planned
 - **Ask AI** menu inside the Wireshark app (Lua plugin).
 - Optional threat-intelligence lookups (opt-in, since they send indicators to third parties).

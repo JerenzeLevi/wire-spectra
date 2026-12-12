@@ -5,10 +5,15 @@
 * Output is capped by bytes and, optionally, by line count. When a cap is hit
   the process is stopped early, which also makes paging through large
   captures cheap.
+* Some Linux distributions (Ubuntu among them) confine tshark with an AppArmor
+  profile that blocks reading files in many folders. When tshark is denied a
+  file that we can read ourselves, the file is fed to tshark on stdin
+  (`tshark -r -`) instead, and that mode is kept for the rest of the session.
 """
 
 from __future__ import annotations
 
+import os
 import shlex
 import subprocess
 import threading
@@ -30,6 +35,8 @@ class RunResult:
     # "bytes" when the output cap cut the output short, "lines" when the line
     # limit was reached (normal paging), None when the command ran to the end.
     stopped_by: str | None = None
+    # Set when the capture was fed on stdin (see module docstring).
+    stdin_path: str | None = None
 
     @property
     def hit_size_cap(self) -> bool:
@@ -37,7 +44,51 @@ class RunResult:
 
     @property
     def command(self) -> str:
-        return shlex.join(self.argv)
+        return _format(self.argv, self.stdin_path)
+
+
+_DENIED = "permission to read the file"
+_stdin_mode = False
+
+
+def _format(argv: list[str], stdin_path: str | None) -> str:
+    cmd = shlex.join(argv)
+    return f"{cmd} < {shlex.quote(stdin_path)}" if stdin_path else cmd
+
+
+def _stdin_variant(argv: list[str]) -> tuple[list[str], str] | None:
+    """The same command reading the capture from stdin, if it reads one with -r."""
+    if "-r" not in argv:
+        return None
+    i = argv.index("-r")
+    if i + 1 >= len(argv) or argv[i + 1] == "-":
+        return None
+    return argv[: i + 1] + ["-"] + argv[i + 2 :], argv[i + 1]
+
+
+def _plan(argv: list[str]) -> tuple[list[str], str | None]:
+    if _stdin_mode:
+        variant = _stdin_variant(argv)
+        if variant:
+            return variant
+    return argv, None
+
+
+def _should_retry_on_stdin(exc: ToolFailure, stdin_path: str | None, argv: list[str]) -> tuple[list[str], str] | None:
+    """After a permission denial on a file we can read, switch to stdin mode."""
+    global _stdin_mode
+    if stdin_path is not None or _DENIED not in str(exc):
+        return None
+    variant = _stdin_variant(argv)
+    if variant and os.access(variant[1], os.R_OK):
+        _stdin_mode = True
+        return variant
+    return None
+
+
+def describe(argv: list[str]) -> str:
+    """The command as it will actually run (for evidence)."""
+    return _format(*_plan(argv))
 
 
 def _clean_stderr(stderr: str) -> str:
@@ -48,15 +99,17 @@ def _clean_stderr(stderr: str) -> str:
 class _Proc:
     """A child process with a kill timer and a background stderr reader."""
 
-    def __init__(self, argv: list[str], timeout_s: float):
+    def __init__(self, argv: list[str], timeout_s: float, stdin_path: str | None = None):
         self.argv = argv
+        self.stdin_path = stdin_path
         self.timed_out = False
         self.stopped_early = False
         self.started = time.monotonic()
+        stdin = open(stdin_path, "rb") if stdin_path else subprocess.DEVNULL  # noqa: SIM115
         try:
             self.proc = subprocess.Popen(
                 argv,
-                stdin=subprocess.DEVNULL,
+                stdin=stdin,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
             )
@@ -64,6 +117,9 @@ class _Proc:
             raise ToolFailure(
                 f"Could not start {argv[0]!r}. Is Wireshark/tshark installed and on PATH?"
             ) from exc
+        finally:
+            if stdin_path:
+                stdin.close()  # the child has its own copy of the descriptor
         self._err = bytearray()
         self._err_thread = threading.Thread(target=self._read_err, daemon=True)
         self._err_thread.start()
@@ -98,7 +154,7 @@ class _Proc:
             )
         if rc != 0 and not self.stopped_early:
             raise ToolFailure(
-                f"{_clean_stderr(stderr) or '(no error output)'}\n[{self.argv[0]} exited with {rc}; command: {shlex.join(self.argv)}]"
+                f"{_clean_stderr(stderr) or '(no error output)'}\n[{self.argv[0]} exited with {rc}; command: {_format(self.argv, self.stdin_path)}]"
             )
         return rc, stderr
 
@@ -111,7 +167,18 @@ def run(
     max_lines: int | None = None,
 ) -> RunResult:
     """Run a command and collect its output, stopping early at the caps."""
-    p = _Proc(argv, timeout_s)
+    planned, stdin_path = _plan(argv)
+    try:
+        return _run_once(planned, stdin_path, timeout_s, max_bytes, max_lines)
+    except ToolFailure as exc:
+        retry = _should_retry_on_stdin(exc, stdin_path, planned)
+        if not retry:
+            raise
+        return _run_once(retry[0], retry[1], timeout_s, max_bytes, max_lines)
+
+
+def _run_once(argv, stdin_path, timeout_s, max_bytes, max_lines) -> RunResult:
+    p = _Proc(argv, timeout_s, stdin_path)
     assert p.proc.stdout is not None
     out = bytearray()
     lines = 0
@@ -136,6 +203,7 @@ def run(
         truncated=stopped_by is not None,
         elapsed_s=round(time.monotonic() - p.started, 3),
         stopped_by=stopped_by,
+        stdin_path=stdin_path,
     )
 
 
@@ -145,7 +213,21 @@ def stream_lines(argv: list[str], *, timeout_s: float) -> Iterator[str]:
     Nothing is buffered beyond the current line, so captures larger than the
     output cap can still be summarized. The timeout still applies.
     """
-    p = _Proc(argv, timeout_s)
+    planned, stdin_path = _plan(argv)
+    yielded = False
+    try:
+        for line in _stream_once(planned, stdin_path, timeout_s):
+            yielded = True
+            yield line
+    except ToolFailure as exc:
+        retry = None if yielded else _should_retry_on_stdin(exc, stdin_path, planned)
+        if not retry:
+            raise
+        yield from _stream_once(retry[0], retry[1], timeout_s)
+
+
+def _stream_once(argv: list[str], stdin_path: str | None, timeout_s: float) -> Iterator[str]:
+    p = _Proc(argv, timeout_s, stdin_path)
     assert p.proc.stdout is not None
     try:
         for raw in p.proc.stdout:
