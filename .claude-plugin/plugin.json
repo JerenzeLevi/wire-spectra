@@ -1,0 +1,35 @@
+{
+  "name": "wire-spectra",
+  "version": "0.2.0",
+  "description": "Smart Packet Exploration, Correlation, Triage and Reasoning Agent: Wireshark-powered network forensics for AI agents. MCP server (tshark) plus an investigation skill.",
+  "author": {
+    "name": "Jerenze Levi",
+    "url": "https://github.com/JerenzeLevi"
+  },
+  "homepage": "https://github.com/JerenzeLevi/wire-spectra",
+  "repository": "https://github.com/JerenzeLevi/wire-spectra",
+  "license": "MIT",
+  "keywords": [
+    "wireshark",
+    "tshark",
+    "pcap",
+    "network-forensics",
+    "security",
+    "mcp",
+    "packet-analysis"
+  ],
+  "mcpServers": {
+    "wire-spectra": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--quiet",
+        "--project",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "wire-spectra",
+        "mcp"
+      ]
+    }
+  },
+  "icon": "assets/icon.png"
+}

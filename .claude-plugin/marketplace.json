@@ -1,0 +1,20 @@
+{
+  "name": "wire-spectra",
+  "owner": {
+    "name": "Jerenze Levi",
+    "url": "https://github.com/JerenzeLevi"
+  },
+  "metadata": {
+    "description": "Wireshark-powered network forensics for AI agents."
+  },
+  "plugins": [
+    {
+      "name": "wire-spectra",
+      "source": "./",
+      "description": "Network forensics with Wireshark: triage captures, detect scans, beaconing, DNS tunneling, ARP spoofing and cleartext credentials, decrypt TLS with key logs.",
+      "version": "0.2.0",
+      "category": "security",
+      "license": "MIT"
+    }
+  ]
+}

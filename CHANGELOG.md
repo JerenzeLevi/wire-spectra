@@ -1,0 +1,38 @@
+# Changelog
+
+All notable changes to this project are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Planned
+- **Ask AI** menu inside the Wireshark app (Lua plugin).
+- Optional threat-intelligence lookups (opt-in, since they send indicators to third parties).
+- Comparing two captures.
+
+## [0.2.0] - 2026-12-12
+
+### Added
+- `detect_anomalies`: port scans, host sweeps, beaconing, DNS tunneling, ARP spoofing and cleartext protocols. Each finding has a severity, thresholds and a `verify_filter`.
+- `find_credentials`: cleartext logins over HTTP Basic/Bearer, HTML forms, FTP, POP3, IMAP, SMTP AUTH and Telnet. Masked by default.
+- `use_tls_keys`, plus automatic detection of `<capture>.keys` and `sslkeylog.log`: decrypts TLS with SSLKEYLOGFILE key logs.
+- `open_in_wireshark`: opens the user's Wireshark window with a filter applied and a packet selected.
+- Hostnames (TLS SNI, HTTP Host) on conversations and in `triage`.
+- `network-forensics` skill with investigation playbooks.
+- Claude Code plugin and marketplace manifests.
+- Synthetic test captures (`tests/data/make_synthetic.py`) and a TLS test capture.
+
+### Changed
+- Renamed the project from `wiremcp` to `wire-spectra`. Environment variables now use the `SPECTRA_` prefix.
+- The default output cap is now 100 KB, to protect agent context windows.
+
+## [0.1.0] - 2026-12-12
+
+### Added
+- MCP server and CLI over tshark, capinfos and dumpcap: `triage`, `capture_info`, `list_packets`,
+  `packet_detail`, `extract_fields`, `conversations`, `follow_stream`, `tshark_stats`,
+  `traffic_over_time`, `search_fields`, `list_captures`, `list_interfaces`, `export_objects`,
+  `capture_live`.
+- Evidence (exact commands) and limitations on every result.
+- Safe runner: no shell, timeouts, output caps, early stop for paging.

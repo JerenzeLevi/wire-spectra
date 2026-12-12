@@ -1,0 +1,49 @@
+[project]
+name = "wire-spectra"
+version = "0.2.0"
+description = "Smart Packet Exploration, Correlation, Triage and Reasoning Agent: Wireshark-powered network forensics for AI agents (MCP server + CLI)."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [
+    { name = "Jerenze Levi", email = "186794108+JerenzeLevi@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+keywords = ["wireshark", "tshark", "pcap", "network-forensics", "mcp", "security", "packet-analysis", "ai-agents"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: System Administrators",
+    "Operating System :: POSIX :: Linux",
+    "Operating System :: MacOS",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Security",
+    "Topic :: System :: Networking :: Monitoring",
+]
+dependencies = [
+    "mcp>=2.3,<3",
+]
+
+[project.urls]
+Homepage = "https://github.com/JerenzeLevi/wire-spectra"
+Repository = "https://github.com/JerenzeLevi/wire-spectra"
+Issues = "https://github.com/JerenzeLevi/wire-spectra/issues"
+Changelog = "https://github.com/JerenzeLevi/wire-spectra/blob/main/CHANGELOG.md"
+
+[project.scripts]
+wire-spectra = "wire_spectra.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
